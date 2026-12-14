@@ -37,6 +37,7 @@ Environment:
 """
 import argparse
 import fcntl
+import getpass
 import json
 import os
 import re
@@ -332,6 +333,10 @@ def main():
         env_prefix = [
             "env", "-i",
             f"HOME={os.environ.get('HOME', str(Path.home()))}",
+            # macOS: Claude Code reads its login from the Keychain by account
+            # name ($USER); without it every restricted run is "Not logged in".
+            f"USER={os.environ.get('USER') or getpass.getuser()}",
+            f"LOGNAME={os.environ.get('LOGNAME') or getpass.getuser()}",
             f"PATH={os.environ.get('PATH', '/usr/bin:/bin')}",
             f"LANG={os.environ.get('LANG', 'C.UTF-8')}",
             "TERM=tmux-256color",
