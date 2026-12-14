@@ -83,11 +83,32 @@ DISALLOWED_TOOLS = [
 
 CLAUDE_CLI    = os.environ.get("CLAUDE_CLI",             "claude")
 CLAUDE_CONFIG = Path(os.environ.get("CLAUDE_CONFIG_DIR",
-                     os.path.expanduser("~/.claude")))
+                     os.path.expanduser("~/.claude"))).expanduser()
 CLAUDE_MODEL  = os.environ.get("CLAUDE_MODEL",           "claude-sonnet-4-6")
 CLAUDE_PERM   = os.environ.get("CLAUDE_PERMISSION_MODE", "bypassPermissions")
 DISALLOWED    = os.environ.get("BG_DISALLOWED_TOOLS",    ",".join(DISALLOWED_TOOLS))
 WORKSPACE     = Path(_require_env("CLAUDE_WORKSPACE"))
+
+
+def _config_dir_env(cleared=False):
+    """`env` arguments that select CLAUDE_CONFIG for the TUI.
+
+    Claude Code keys its macOS Keychain login on CLAUDE_CONFIG_DIR: with the
+    variable unset it uses "Claude Code-credentials", with ANY value set (even
+    the default ~/.claude) a different, hashed entry. Setting it to the default
+    therefore reads a login the operator never refreshes, which expires on its
+    own ("Login reached its time limit") while plain `claude` keeps working.
+    So for the default dir, make sure the variable is unset instead: under
+    `env -i` (cleared=True) by not passing it, otherwise with `-u`, which BSD
+    env only accepts before any NAME=value argument.
+    """
+    try:
+        default = CLAUDE_CONFIG.resolve() == (Path.home() / ".claude").resolve()
+    except OSError:
+        default = False
+    if not default:
+        return [f"CLAUDE_CONFIG_DIR={CLAUDE_CONFIG}"]
+    return [] if cleared else ["-u", "CLAUDE_CONFIG_DIR"]
 REGISTRY_FILE = Path(os.environ.get(
     "BG_REGISTRY",
     str(Path.home() / ".claude-slack-bridge" / "bg_registry.json"),
@@ -340,11 +361,13 @@ def main():
             f"PATH={os.environ.get('PATH', '/usr/bin:/bin')}",
             f"LANG={os.environ.get('LANG', 'C.UTF-8')}",
             "TERM=tmux-256color",
-            f"CLAUDE_CONFIG_DIR={CLAUDE_CONFIG}",
+            *_config_dir_env(cleared=True),
         ]
         claude_flags = restricted_args
     else:
-        env_prefix = ["env", f"CLAUDE_CONFIG_DIR={CLAUDE_CONFIG}"]
+        # The pane inherits the tmux server's global environment, so the
+        # default dir is unset explicitly rather than just not passed.
+        env_prefix = ["env", *_config_dir_env()]
         claude_flags = ["--permission-mode", CLAUDE_PERM, "--disallowed-tools", DISALLOWED]
 
     r = _tmux(
