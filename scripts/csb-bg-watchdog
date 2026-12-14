@@ -477,15 +477,16 @@ def _pending_prompt(tmux_name):
     return None
 
 
-# Claude Code prints these as its own reply line ("● ...") when the account
-# login has expired; the session then idles at the prompt with no end_turn in
-# the transcript, so without this check it is never notified or reaped and
-# the Slack ack stays "running in the background" forever. Anchored to the
-# "● " reply marker at column 0 and the last lines of the pane: the echoed
-# prompt (which carries untrusted Slack text) is indented, so alert text that
-# merely contains these words cannot trigger it.
+# Claude Code prints these as its own line when the account login has
+# expired; the session then idles at the prompt with no end_turn in the
+# transcript, so without this check it is never notified or reaped and the
+# Slack ack stays "running in the background" forever. The line starts with a
+# marker at column 0: "● " (reply) in older versions, "∷ " (system notice) in
+# newer ones, "⏺ " on some terminals. Anchored to that marker and to the last
+# lines of the pane: the echoed prompt (which carries untrusted Slack text) is
+# indented, so alert text that merely contains these words cannot trigger it.
 _AUTH_FAILURE = re.compile(
-    r"^● .*(Login reached its time limit|Please run /login"
+    r"^[●∷⏺] .*(Login reached its time limit|Please run /login|Not logged in"
     r"|OAuth token has expired|Invalid API key)",
     re.M,
 )
