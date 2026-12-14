@@ -187,10 +187,66 @@ def _resolve_bot_ids(client, ids: frozenset[str]) -> frozenset[str]:
     return frozenset(resolved)
 
 
+_RICH_CONTAINERS = ("rich_text_section", "rich_text_preformatted", "rich_text_quote")
+
+
+def _rich_text(elements: list) -> str:
+    """Flatten rich_text elements: containers (sections, lists, quotes,
+    preformatted) one per line, inline elements (text, links, mentions) joined."""
+    out = []
+    for el in elements or []:
+        t = el.get("type")
+        if t in _RICH_CONTAINERS:
+            out.append(_rich_text(el.get("elements")) + "\n")
+        elif t == "rich_text_list":
+            out.append("".join(f"- {_rich_text(item.get('elements'))}\n"
+                               for item in el.get("elements") or []))
+        elif t == "text":
+            out.append(el.get("text", ""))
+        elif t == "link":
+            out.append(el.get("text") or el.get("url", ""))
+        elif t == "user":
+            out.append(f"<@{el.get('user_id', '')}>")
+        elif t == "usergroup":
+            out.append(f"<!subteam^{el.get('usergroup_id', '')}>")
+        elif t == "broadcast":
+            out.append(f"@{el.get('range', '')}")
+        elif t == "emoji":
+            out.append(f":{el.get('name', '')}:")
+        elif t == "channel":
+            out.append(f"<#{el.get('channel_id', '')}>")
+    return "".join(out).strip("\n")
+
+
+def _blocks_text(blocks: list) -> str:
+    """Plain text of Block Kit blocks. Integrations that post with blocks put
+    only a short fallback summary in `text`; the alert details live here."""
+    parts = []
+    for b in blocks or []:
+        t = b.get("type")
+        if t in ("section", "header", "markdown"):
+            txt = b.get("text")
+            parts.append(txt.get("text", "") if isinstance(txt, dict) else (txt or ""))
+            for f in b.get("fields") or []:
+                parts.append(f.get("text", ""))
+        elif t == "context":
+            parts.append(" ".join(e.get("text", "") for e in b.get("elements") or []
+                                  if e.get("type") in ("mrkdwn", "plain_text")))
+        elif t == "rich_text":
+            parts.append(_rich_text(b.get("elements")))
+    return "\n".join(p for p in parts if p).strip()
+
+
 def _message_text(msg: dict) -> str:
-    """Plain text of a Slack message, including legacy attachments (alert
-    integrations often put the payload there instead of `text`)."""
+    """Plain text of a Slack message, including Block Kit blocks and legacy
+    attachments (alert integrations often put the payload there instead of
+    `text`)."""
     parts = [msg.get("text") or ""]
+    blocks = _blocks_text(msg.get("blocks"))
+    # A plain user message carries the same words in `text` and a rich_text
+    # block; only add the blocks when they hold more than `text` already does.
+    if blocks and blocks.strip() != parts[0].strip() and len(blocks) > len(parts[0]):
+        parts.append(blocks)
     for att in msg.get("attachments") or []:
         for key in ("pretext", "title", "text"):
             if att.get(key):
