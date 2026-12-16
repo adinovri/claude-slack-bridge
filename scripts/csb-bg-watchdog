@@ -50,6 +50,11 @@ _LEADING_MENTION = re.compile(
 )
 
 
+def _mention_key(tag):
+    """'<!subteam^S1|name>' and '<!subteam^S1>' name the same mention."""
+    return re.sub(r"\|[^>]*>$", ">", (tag or "").strip())
+
+
 def _tmux(*args):
     return subprocess.run(["tmux", *args], capture_output=True, text=True)
 
@@ -139,10 +144,19 @@ def _notify_slack(notify_cfg, result_text):
             "text": f"_(cont. {idx}/{len(chunks)})_\n{extra}",
         })
     if mention:
+        tag = mention.group(1)
+        warning = notify_cfg.get("warning_mention")
+        if warning and _mention_key(tag) == _mention_key(warning):
+            text = (f"{tag} :warning: attack attempt blocked, no sign it got "
+                    f"through — please verify the analysis above. "
+                    f"[ATTACK ATTEMPT BLOCKED]")
+        else:
+            text = (f"{tag} :rotating_light: escalated — see the analysis "
+                    f"above. [REAL ATTACK ATTEMPT]")
         _slack_api("chat.postMessage", bot_token, {
             "channel": channel,
             "thread_ts": thread_ts,
-            "text": f"{mention.group(1)} :rotating_light: escalated — see the analysis above. [REAL ATTACK ATTEMPT]",
+            "text": text,
         })
 
 

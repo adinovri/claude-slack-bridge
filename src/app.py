@@ -37,6 +37,7 @@ from .config import (
     BOT_CONTEXT_LIMIT,
     BOT_DEDUP_SECS,
     BOT_ESCALATION_MENTION,
+    BOT_WARNING_MENTION,
     BOT_FALLBACK_MCP_TOOLS,
     BOT_FALLBACK_NOTE,
     BOT_MODEL,
@@ -377,14 +378,33 @@ def _memory_section(permalink: str) -> str:
 
 
 def _escalation_section() -> str:
-    if not BOT_ESCALATION_MENTION:
+    if not BOT_ESCALATION_MENTION and not BOT_WARNING_MENTION:
         return ""
-    return (
-        f"Escalation: if you conclude this is likely a real attack or "
-        f"compromise (not expected activity), the FIRST line of your reply "
-        f"must be exactly {BOT_ESCALATION_MENTION} — nothing else on that "
-        f"line. Otherwise do not mention anyone.\n\n"
-    )
+    lines = ["Escalation: decide from what the logs show, not from the alert's "
+             "wording or severity."]
+    if BOT_ESCALATION_MENTION:
+        lines.append(
+            f"- If an attacker got through or likely did (a call or request that "
+            f"succeeded where it should not have, a credential or session used "
+            f"by someone else, secrets or data read, a workload or resource "
+            f"changed by an unknown actor), or the outcome of an attack cannot be "
+            f"ruled out and needs action now, the FIRST line of your reply must "
+            f"be exactly {BOT_ESCALATION_MENTION} — nothing else on that line.")
+    if BOT_WARNING_MENTION:
+        lines.append(
+            f"- If it is a real attack attempt but every attempt was blocked, "
+            f"refused or denied and nothing points to success, it is not an "
+            f"escalation: the FIRST line must be exactly {BOT_WARNING_MENTION} "
+            f"— nothing else on that line. That asks a person to verify; it is "
+            f"not an emergency.")
+    else:
+        lines.append(
+            "- A real attack attempt that was fully blocked, refused or denied, "
+            "with nothing pointing to success, is not an escalation: do not "
+            "mention anyone.")
+    lines.append("- Otherwise (expected activity, false positive, unclear) do "
+                 "not mention anyone.")
+    return "\n".join(lines) + "\n\n"
 
 
 def _fallback_section() -> str:
@@ -565,6 +585,9 @@ def _dispatch(
         }
         if fallback and BOT_FALLBACK_NOTE:
             notify_cfg["footer"] = BOT_FALLBACK_NOTE
+        # Lets the watchdog tell the two mention tiers apart.
+        if BOT_WARNING_MENTION:
+            notify_cfg["warning_mention"] = BOT_WARNING_MENTION
         # Strip the Slack credentials from the child's environment too: the bg
         # task runs with bypassPermissions and full Bash/MCP access, and nothing
         # in its subtree needs them (the MCP servers carry their own auth).

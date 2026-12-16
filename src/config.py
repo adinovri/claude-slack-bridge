@@ -131,6 +131,11 @@ BOT_MEMORY = _env("BOT_MEMORY", "").lower() in ("1", "true", "yes", "on")
 # [bg] watchdog moves it out of the analysis into a NEW message, since Slack
 # does not notify on mentions added by an edit. Empty = never escalate.
 BOT_ESCALATION_MENTION = _env("BOT_ESCALATION_MENTION", "")
+# Second, lower tier: mention for a real attack attempt that was fully
+# blocked or denied with no sign of success, so a person verifies it without
+# the escalation alarm. Same first-line convention; the watchdog posts it as
+# a separate "[ATTACK ATTEMPT BLOCKED]" message. Empty = no mention for these.
+BOT_WARNING_MENTION = _env("BOT_WARNING_MENTION", "")
 # Fallback tools for bot runs when the primary CLI credentials are dead (e.g.
 # expired gcloud auth). Before each bot run the bridge runs BOT_FALLBACK_CHECK;
 # if it fails, the run gets the MCP servers in BOT_FALLBACK_MCP_CONFIG (a JSON

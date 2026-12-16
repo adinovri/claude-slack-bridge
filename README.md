@@ -143,7 +143,7 @@ triggered run is never a normal run:
 | Environment | bridge env minus Slack tokens | `env -i` + `HOME`, `PATH`, locale, `CLAUDE_CONFIG_DIR` |
 | Session resume | yes | never resumes an operator session (and vice versa) |
 | Memory | operator's | optional, separate: `BOT_MEMORY` (see below) |
-| Escalation | — | optional `BOT_ESCALATION_MENTION` on likely real attacks |
+| Escalation | — | optional `BOT_ESCALATION_MENTION` (attack got through) and `BOT_WARNING_MENTION` (attempt blocked) |
 | Fallback | — | optional MCP tools when the CLI credentials expire (`BOT_FALLBACK_*`) |
 
 Why `--restricted`: `--allowed-tools` only *adds* to the allow rules in
@@ -170,6 +170,16 @@ event a likely real attack it puts the mention on its first line. The `[bg]`
 watchdog strips it from the analysis and posts it as a **new** message ending
 in `[REAL ATTACK ATTEMPT]` — Slack doesn't notify on mentions added by editing
 a message.
+
+Escalation is for attacks that got through or likely did (a call that
+succeeded where it should not have, a stolen credential or session in use,
+secrets read, a workload changed by an unknown actor), or whose outcome can't
+be ruled out. A real attempt that was fully blocked or denied is not one.
+Set `BOT_WARNING_MENTION` to have those mention a second group for human
+verification instead: the watchdog posts it as a new message ending in
+`[ATTACK ATTEMPT BLOCKED]`. Unset, blocked attempts mention no one.
+Quote mention values in `.env` (`BOT_WARNING_MENTION='<!subteam^S0123ABCD>'`):
+the watchdog sources the file with a shell, which reads a bare `<` as a redirect.
 
 **Fallback MCP (`BOT_FALLBACK_MCP_CONFIG`).** When the CLI the bot relies on
 loses its login (say gcloud auth expires), bot runs can switch to read-only MCP
@@ -220,7 +230,7 @@ PY
 
 Then set `TRIGGER_BOT_IDS`, `BOT_CLAUDE_CONFIG_DIR`, `BOT_WORKSPACE` (and
 optionally `BOT_CONTEXT_CHANNEL`, `BOT_TASK_PROMPT`, `BOT_MEMORY`,
-`BOT_ESCALATION_MENTION`, `BOT_FALLBACK_*`) and restart. The startup log confirms it:
+`BOT_ESCALATION_MENTION`, `BOT_WARNING_MENTION`, `BOT_FALLBACK_*`) and restart. The startup log confirms it:
 `bot triggers enabled (untrusted mode): ['B…']`. Invite the bot that posts the
 workflow messages and this app to the same channels.
 
@@ -641,6 +651,9 @@ BOT_ESCALATION_MENTION (empty)   mention put on the first line for a likely real
                                  attack, e.g. "<!subteam^S0123ABCD>"; moved to a new
                                  "[REAL ATTACK ATTEMPT]" message so it notifies.
                                  Empty = never.
+BOT_WARNING_MENTION (empty)      mention for a real attempt that was fully
+                                 blocked or denied; posted as a new
+                                 "[ATTACK ATTEMPT BLOCKED]" message. Empty = none.
 
 # Optional — Telegram fallback for csb-bg / non-Slack csb-bg-claude callers.
 # Keep these OUT of .env; put them in ~/.config/claude-slack-bridge.env
