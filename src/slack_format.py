@@ -46,12 +46,21 @@ _TRIGGER_RX = [
 ]
 
 
+# The escalation marker ("[REAL ATTACK ATTEMPT]", posted by the watchdog as
+# its own message) is what channel workflows key on, so the phrase must never
+# appear in an analysis: "real attack attempt, blocked" fired a kill-switch
+# workflow. Every outgoing analysis drops the "real"; the marker post is built
+# outside md_to_mrkdwn and keeps it.
+_ESCALATION_PHRASE = re.compile(r"\breal([\s*_`~]+)(attacks?)\b", re.IGNORECASE)
+
+
 def defuse_triggers(text: str) -> str:
     """Rewrite workflow trigger phrases so the message cannot fire them:
-    "Log match condition with labels" -> "log-match condition (labels)"."""
+    "Log match condition with labels" -> "log-match condition (labels)",
+    "real attack" -> "attack"."""
     for rx in _TRIGGER_RX:
         text = rx.sub(_defused, text)
-    return text
+    return _ESCALATION_PHRASE.sub(lambda m: m.group(2), text)
 
 
 def _defused(m: re.Match) -> str:

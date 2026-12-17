@@ -392,18 +392,21 @@ def _escalation_section() -> str:
             f"be exactly {BOT_ESCALATION_MENTION} — nothing else on that line.")
     if BOT_WARNING_MENTION:
         lines.append(
-            f"- If it is a real attack attempt but every attempt was blocked, "
+            f"- If it is an attack attempt but every attempt was blocked, "
             f"refused or denied and nothing points to success, it is not an "
             f"escalation: the FIRST line must be exactly {BOT_WARNING_MENTION} "
             f"— nothing else on that line. That asks a person to verify; it is "
             f"not an emergency.")
     else:
         lines.append(
-            "- A real attack attempt that was fully blocked, refused or denied, "
+            "- An attack attempt that was fully blocked, refused or denied, "
             "with nothing pointing to success, is not an escalation: do not "
             "mention anyone.")
     lines.append("- Otherwise (expected activity, false positive, unclear) do "
                  "not mention anyone.")
+    lines.append("- Never write the words \"real attack\" in your reply: "
+                 "channel workflows treat them as an escalation. Say \"attack "
+                 "attempt, blocked\" or \"compromise\" instead.")
     return "\n".join(lines) + "\n\n"
 
 
